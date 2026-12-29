@@ -410,13 +410,14 @@
       return list;
     }
 
-    function escapeHtml(str) {
+   function escapeHtml(str) {
+      const a = '&';
       return String(str ?? '')
-        .replaceAll('&', '&')
-        .replaceAll('<', '<')
-        .replaceAll('>', '>')
-        .replaceAll('"', '"')
-        .replaceAll("'", ''');
+        .replaceAll('&', a + 'amp;')
+        .replaceAll('<', a + 'lt;')
+        .replaceAll('>', a + 'gt;')
+        .replaceAll('"', a + 'quot;')
+        .replaceAll("'", a + '#39;');
     }
 
     // --- Dataladdning ---
