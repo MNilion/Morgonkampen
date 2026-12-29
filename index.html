@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="manifest.json" />
@@ -205,9 +205,14 @@
 
     .prize-item {
       border-bottom: 1px solid var(--border);
-      padding: 12px 0;
+      padding: 14px 0;
     }
     .prize-item:last-child { border-bottom: none; }
+    .prize-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      flex-wrap: wrap; gap: 6px;
+    }
+    .month-scores { font-size: 0.82rem; color: var(--muted); }
     .prize-edit-row { display: flex; gap: 8px; margin-top: 8px; }
     .prize-edit-row input { margin-bottom: 0; padding: 8px 10px; font-size: 0.92rem; }
     .hidden { display: none !important; }
@@ -220,7 +225,7 @@
     <div id="login-view" class="hidden">
       <div class="card" style="margin-top: 48px;">
         <h1 style="margin-bottom: 6px;">Morgonkampen 2027</h1>
-        <p class="muted" style="margin-bottom: 18px;">Logga in för att checka in innan 08:00:59.</p>
+        <p class="muted" style="margin-bottom: 18px;">Logga in innan kl. 08 för att checka in din morgon.</p>
         <form id="login-form">
           <input type="email" id="email" placeholder="E-postadress" required autocomplete="email" />
           <input type="password" id="password" placeholder="Lösenord" required autocomplete="current-password" />
@@ -254,7 +259,7 @@
         </div>
 
         <div class="card prize-highlight" id="current-prize-card">
-          <div class="muted" id="current-prize-label">Veckans måndagsvinst</div>
+          <div class="muted" id="current-prize-label">Månadens vinst</div>
           <div class="prize-text" id="current-prize-text">Ingen vinst inlagd än</div>
         </div>
 
@@ -276,10 +281,10 @@
         </div>
       </section>
 
-      <!-- FLIK 3: MÅNDAGSVINSTER -->
+      <!-- FLIK 3: MÅNADSVINSTER -->
       <section id="tab-prizes" class="hidden">
         <div class="card">
-          <h2>Måndagsvinster (4 jan – 10 jun)</h2>
+          <h2>Månadsvinster (jan – jun)</h2>
           <p class="muted" id="prizes-subtitle" style="margin-bottom: 12px;"></p>
           <div id="prizes-list"></div>
         </div>
@@ -310,6 +315,15 @@
       '2027-03-29': 'Annandag påsk',
       '2027-05-06': 'Kristi himmelsfärd'
     };
+
+    const MONTHS = [
+      { key: '2027-01-01', label: 'Januari' },
+      { key: '2027-02-01', label: 'Februari' },
+      { key: '2027-03-01', label: 'Mars' },
+      { key: '2027-04-01', label: 'April' },
+      { key: '2027-05-01', label: 'Maj' },
+      { key: '2027-06-01', label: 'Juni' }
+    ];
 
     const state = {
       session: null,
@@ -391,13 +405,11 @@
       return map.hour * 60 + map.minute + map.second / 60;
     }
 
-    function getTargetMonday(todayStr) {
-      if (todayStr < START_DATE) return START_DATE;
-      const wd = getWeekdayISO(todayStr);
-      let mon = wd <= 5 ? addDays(todayStr, -(wd - 1)) : addDays(todayStr, 8 - wd);
-      if (mon < START_DATE) mon = START_DATE;
-      if (mon > '2027-06-07') mon = '2027-06-07';
-      return mon;
+    function getTargetMonth(todayStr) {
+      if (todayStr < START_DATE) return MONTHS[0];
+      if (todayStr > END_DATE) return MONTHS[MONTHS.length - 1];
+      const key = todayStr.slice(0, 7) + '-01';
+      return MONTHS.find(m => m.key === key) || MONTHS[0];
     }
 
     function getAllMondays() {
@@ -410,7 +422,7 @@
       return list;
     }
 
-   function escapeHtml(str) {
+    function escapeHtml(str) {
       const a = '&';
       return String(str ?? '')
         .replaceAll('&', a + 'amp;')
@@ -533,12 +545,12 @@
         wakeBtn.textContent = 'Jag är vaken!';
       } else if (secondsOfDay < openSec) {
         pill.className = 'status-pill pill-closed';
-        pill.textContent = 'Öppnar kl. 05:00:00';
+        pill.textContent = 'Öppnar kl. 05:00';
         wakeBtn.disabled = true;
         wakeBtn.textContent = 'Knappen öppnar 05:00';
       } else {
         pill.className = 'status-pill pill-closed';
-        pill.textContent = 'Stängde kl. 08:00:59';
+        pill.textContent = 'Stängde kl. 08:00';
         wakeBtn.disabled = true;
         wakeBtn.textContent = 'För sent idag';
       }
@@ -546,17 +558,16 @@
 
     function renderCurrentPrize() {
       const { dateStr } = getStockholmNow();
-      const mon = getTargetMonday(dateStr);
-      const isFutureMon = mon > dateStr;
+      const m = getTargetMonth(dateStr);
       const label = document.getElementById('current-prize-label');
       const text = document.getElementById('current-prize-text');
 
-      label.textContent = isFutureMon
-        ? `Kommande måndagsvinst (${formatShortDate(mon)})`
-        : `Veckans måndagsvinst (${formatShortDate(mon)})`;
+      label.textContent = dateStr < START_DATE
+        ? `Kommande månadsvinst (${m.label})`
+        : `Månadens vinst (${m.label})`;
 
-      const p = state.prizes[mon];
-      text.textContent = p && p.trim() ? p : 'Ingen vinst inlagd för denna måndag än';
+      const p = state.prizes[m.key];
+      text.textContent = p && p.trim() ? p : 'Ingen vinst inlagd för denna månad än';
     }
 
     function renderTodayPlayers() {
@@ -658,7 +669,6 @@
       const dayNames = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre'];
 
       calEl.innerHTML = mondays.map((mon, idx) => {
-        const prize = state.prizes[mon];
         const cells = dayNames.map((dn, offset) => {
           const d = addDays(mon, offset);
           if (d > END_DATE) return `<div class="day-cell" style="opacity:0.25;"><div class="day-label">${dn}</div></div>`;
@@ -694,7 +704,6 @@
           <div class="week-block">
             <div class="week-header">
               <strong>Vecka ${idx + 1} (${formatShortDate(mon)})</strong>
-              <span>${prize ? '🏆 ' + escapeHtml(prize) : ''}</span>
             </div>
             <div class="days-grid">${cells}</div>
           </div>`;
@@ -704,31 +713,41 @@
     function renderPrizes() {
       const isAdmin = Boolean(state.me?.is_admin);
       document.getElementById('prizes-subtitle').textContent = isAdmin
-        ? 'Du är admin – skriv in och spara vinsten för varje måndag direkt här.'
-        : 'Här ser ni vinsten för varje måndag under våren.';
+        ? 'Du är admin – skriv in och spara vinsten för varje månad direkt här.'
+        : 'Här ser ni vinsten och poängställningen för varje månad under våren.';
 
       const listEl = document.getElementById('prizes-list');
-      const mondays = getAllMondays();
 
-      listEl.innerHTML = mondays.map((mon, idx) => {
-        const isRed = Boolean(RED_DAYS[mon]);
-        const currentVal = state.prizes[mon] || '';
-        const header = `<strong>Måndag ${formatShortDate(mon)}</strong> <span class="muted">(Vecka ${idx + 1}${isRed ? ' · ' + RED_DAYS[mon] : ''})</span>`;
+      listEl.innerHTML = MONTHS.map(m => {
+        const currentVal = state.prizes[m.key] || '';
+        const monthPrefix = m.key.slice(0, 7);
+        const scoresHtml = state.profiles.map(p => {
+          const pts = state.checkins.filter(
+            c => c.user_id === p.id && c.status === 'checked_in' && c.checkin_date.startsWith(monthPrefix)
+          ).length;
+          return `${escapeHtml(p.display_name)}: <strong>${pts} p</strong>`;
+        }).join(' · ');
+
+        const header = `
+          <div class="prize-header">
+            <strong>${m.label}</strong>
+            <span class="month-scores">${scoresHtml}</span>
+          </div>`;
 
         if (isAdmin) {
           return `
             <div class="prize-item">
-              <div>${header}</div>
+              ${header}
               <div class="prize-edit-row">
-                <input type="text" id="prize-in-${mon}" value="${escapeHtml(currentVal)}" placeholder="T.ex. Bjuda på kaffe / lunch..." />
-                <button class="btn-small" onclick="savePrize('${mon}', this)">Spara</button>
+                <input type="text" id="prize-in-${m.key}" value="${escapeHtml(currentVal)}" placeholder="T.ex. Bjuda på middag / lunch..." />
+                <button class="btn-small" onclick="savePrize('${m.key}', this)">Spara</button>
               </div>
             </div>`;
         }
         return `
           <div class="prize-item">
-            <div>${header}</div>
-            <div style="margin-top:4px;">${currentVal ? '🏆 ' + escapeHtml(currentVal) : '<span class="muted">Ej bestämd än</span>'}</div>
+            ${header}
+            <div style="margin-top:6px;">${currentVal ? '🏆 ' + escapeHtml(currentVal) : '<span class="muted">Ej bestämd än</span>'}</div>
           </div>`;
       }).join('');
     }
@@ -773,13 +792,13 @@
       await loadData();
     });
 
-    window.savePrize = async function(mondayDate, btn) {
-      const input = document.getElementById(`prize-in-${mondayDate}`);
+    window.savePrize = async function(monthKey, btn) {
+      const input = document.getElementById(`prize-in-${monthKey}`);
       const oldText = btn.textContent;
       btn.disabled = true;
       btn.textContent = '...';
       const { error } = await sb.from('monday_prizes').upsert({
-        monday_date: mondayDate,
+        monday_date: monthKey,
         prize: input.value.trim(),
         updated_at: new Date().toISOString()
       });
@@ -788,10 +807,9 @@
         alert('Kunde inte spara: ' + error.message);
         btn.textContent = oldText;
       } else {
-        state.prizes[mondayDate] = input.value.trim();
+        state.prizes[monthKey] = input.value.trim();
         btn.textContent = 'Sparat!';
         renderCurrentPrize();
-        renderStats();
         setTimeout(() => { btn.textContent = oldText; }, 1200);
       }
     };
