@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Morgonkampen 2027</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273449;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --green-dark: #16a34a;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 16px 88px;
+      line-height: 1.45;
+    }
+    .container { max-width: 560px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; font-weight: 700; }
+    h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 12px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 18px;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .clock {
+      font-size: 2.75rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      margin: 6px 0;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .pill-open { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .pill-closed { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+    .pill-holiday { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .pill-sick { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+
+    button {
+      font-family: inherit;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      width: 100%;
+      padding: 16px;
+      font-size: 1.1rem;
+      background: var(--green);
+      color: #052e16;
+    }
+    .btn-primary:hover:not(:disabled) { background: #4ade80; }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 11px;
+      font-size: 0.92rem;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    .btn-small {
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      background: var(--blue);
+      color: #082f49;
+      border-radius: 10px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 10px;
+    }
+    input:focus { outline: 2px solid var(--blue); border-color: transparent; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .player-card {
+      background: var(--card-2);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .player-name { font-weight: 700; font-size: 1rem; margin-bottom: 6px; }
+    .big-score { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+    .stat-row {
+      display: flex; justify-content: space-between;
+      font-size: 0.82rem; color: var(--muted); margin-top: 6px;
+    }
+
+    .today-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .today-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .prize-highlight {
+      border-left: 4px solid var(--amber);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .prize-text { font-size: 1.05rem; font-weight: 600; margin-top: 4px; }
+
+    .tabs {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: center; gap: 8px;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+    .tab-btn {
+      flex: 1; max-width: 180px;
+      padding: 10px;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    .tab-btn.active { background: var(--card); color: var(--text); }
+
+    .msg {
+      padding: 10px 12px; border-radius: 10px;
+      font-size: 0.9rem; margin-top: 10px; text-align: center;
+    }
+    .msg-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .msg-err { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+
+    .week-block {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    .week-block:last-child { border-bottom: none; }
+    .week-header {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; color: var(--muted); margin-bottom: 8px;
+    }
+    .days-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    }
+    .day-cell {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 0.72rem;
+    }
+    .day-label { color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .badge {
+      display: block; padding: 2px 3px; border-radius: 5px;
+      margin-top: 3px; font-weight: 600; white-space: nowrap; overflow: hidden;
+    }
+    .b-ok { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .b-sick { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .b-miss { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .b-hol { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
+    .b-fut { background: rgba(148, 163, 184, 0.08); color: #64748b; }
+
+    .prize-item {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    .prize-item:last-child { border-bottom: none; }
+    .prize-edit-row { display: flex; gap: 8px; margin-top: 8px; }
+    .prize-edit-row input { margin-bottom: 0; padding: 8px 10px; font-size: 0.92rem; }
+    .hidden { display: none !important; }
+    .center { text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- INLOGGNING -->
+    <div id="login-view" class="hidden">
+      <div class="card" style="margin-top: 48px;">
+        <h1 style="margin-bottom: 6px;">Morgonkampen 2027</h1>
+        <p class="muted" style="margin-bottom: 18px;">Logga in för att checka in innan 08:00:59.</p>
+        <form id="login-form">
+          <input type="email" id="email" placeholder="E-postadress" required autocomplete="email" />
+          <input type="password" id="password" placeholder="Lösenord" required autocomplete="current-password" />
+          <button type="submit" class="btn-primary" id="login-btn">Logga in</button>
+          <div id="login-msg" class="msg msg-err hidden"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- HUVUDAPP -->
+    <div id="app-view" class="hidden">
+      <div class="topbar">
+        <div>
+          <h1>Morgonkampen</h1>
+          <div class="muted" id="user-greeting"></div>
+        </div>
+        <button class="btn-ghost" id="logout-btn">Logga ut</button>
+      </div>
+
+      <!-- FLIK 1: IDAG -->
+      <section id="tab-today">
+        <div class="card center">
+          <div id="today-date-label" class="muted"></div>
+          <div id="live-clock" class="clock">--:--:--</div>
+          <div id="window-pill" class="status-pill pill-closed">Laddar...</div>
+
+          <button id="wakeup-btn" class="btn-primary" disabled>Jag är vaken!</button>
+          <button id="sick-btn" class="btn-secondary hidden">Markera sjukdag idag</button>
+          <button id="unsick-btn" class="btn-secondary hidden">Ångra sjukdag</button>
+          <div id="action-msg" class="msg hidden"></div>
+        </div>
+
+        <div class="card prize-highlight" id="current-prize-card">
+          <div class="muted" id="current-prize-label">Veckans måndagsvinst</div>
+          <div class="prize-text" id="current-prize-text">Ingen vinst inlagd än</div>
+        </div>
+
+        <div class="card">
+          <h2>Dagens status</h2>
+          <div id="today-players"></div>
+        </div>
+      </section>
+
+      <!-- FLIK 2: STÄLLNING & KALENDER -->
+      <section id="tab-stats" class="hidden">
+        <div class="grid-2" id="scoreboard" style="margin-bottom: 14px;"></div>
+        <div class="card">
+          <h2>Historik & kalender</h2>
+          <p class="muted" style="margin-bottom: 10px; font-size: 0.8rem;">
+            Grön = Incheckad · Gul = Sjuk · Röd = Missad · Blå = Röd dag
+          </p>
+          <div id="calendar-list"></div>
+        </div>
+      </section>
+
+      <!-- FLIK 3: MÅNDAGSVINSTER -->
+      <section id="tab-prizes" class="hidden">
+        <div class="card">
+          <h2>Måndagsvinster (4 jan – 10 jun)</h2>
+          <p class="muted" id="prizes-subtitle" style="margin-bottom: 12px;"></p>
+          <div id="prizes-list"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- BOTTENMENY -->
+  <nav id="bottom-nav" class="tabs hidden">
+    <button class="tab-btn active" data-tab="today">Idag</button>
+    <button class="tab-btn" data-tab="stats">Ställning</button>
+    <button class="tab-btn" data-tab="prizes">Vinster</button>
+  </nav>
+
+  <script>
+    // ======= FYLL I DINA SUPABASE-UPPGIFTER HÄR =======
+    const SUPABASE_URL = 'https://sgljkcymvzjduxcttqba.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Me23CfU4WN13W5Cp0ho9TA_DmKQu_Zo';
+    // ==================================================
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const START_DATE = '2027-01-04';
+    const END_DATE = '2027-06-10';
+    const RED_DAYS = {
+      '2027-01-06': 'Trettondedag jul',
+      '2027-03-26': 'Långfredagen',
+      '2027-03-29': 'Annandag påsk',
+      '2027-05-06': 'Kristi himmelsfärd'
+    };
+
+    const state = {
+      session: null,
+      me: null,
+      profiles: [],
+      checkins: [],
+      prizes: {},
+      activeTab: 'today'
+    };
+
+    // --- Datum- & tidshjälpare (alltid svensk tid) ---
+    function getStockholmNow() {
+      const parts = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Stockholm',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        hourCycle: 'h23'
+      }).formatToParts(new Date());
+      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      const dateStr = `${map.year}-${map.month}-${map.day}`;
+      const timeStr = `${map.hour}:${map.minute}:${map.second}`;
+      const secondsOfDay = (+map.hour) * 3600 + (+map.minute) * 60 + (+map.second);
+      return { dateStr, timeStr, secondsOfDay };
+    }
+
+    function parseUTC(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function formatUTC(d) {
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDays(dateStr, n) {
+      const d = parseUTC(dateStr);
+      d.setUTCDate(d.getUTCDate() + n);
+      return formatUTC(d);
+    }
+
+    function getWeekdayISO(dateStr) {
+      const day = parseUTC(dateStr).getUTCDay();
+      return day === 0 ? 7 : day; // 1=Mån .. 7=Sön
+    }
+
+    function isCompetitionDay(dateStr) {
+      if (dateStr < START_DATE || dateStr > END_DATE) return false;
+      const wd = getWeekdayISO(dateStr);
+      if (wd > 5) return false;
+      if (RED_DAYS[dateStr]) return false;
+      return true;
+    }
+
+    function formatSwedishDate(dateStr) {
+      return new Intl.DateTimeFormat('sv-SE', {
+        weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'
+      }).format(parseUTC(dateStr));
+    }
+
+    function formatShortDate(dateStr) {
+      const [, m, d] = dateStr.split('-');
+      return `${Number(d)}/${Number(m)}`;
+    }
+
+    function formatTimeStockholm(isoTs) {
+      return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).format(new Date(isoTs));
+    }
+
+    function getMinutesStockholm(isoTs) {
+      const parts = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+      }).formatToParts(new Date(isoTs));
+      const map = Object.fromEntries(parts.map(p => [p.type, Number(p.value)]));
+      return map.hour * 60 + map.minute + map.second / 60;
+    }
+
+    function getTargetMonday(todayStr) {
+      if (todayStr < START_DATE) return START_DATE;
+      const wd = getWeekdayISO(todayStr);
+      let mon = wd <= 5 ? addDays(todayStr, -(wd - 1)) : addDays(todayStr, 8 - wd);
+      if (mon < START_DATE) mon = START_DATE;
+      if (mon > '2027-06-07') mon = '2027-06-07';
+      return mon;
+    }
+
+    function getAllMondays() {
+      const list = [];
+      let cur = START_DATE; // 2027-01-04 är en måndag
+      while (cur <= END_DATE) {
+        list.push(cur);
+        cur = addDays(cur, 7);
+      }
+      return list;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&')
+        .replaceAll('<', '<')
+        .replaceAll('>', '>')
+        .replaceAll('"', '"')
+        .replaceAll("'", ''');
+    }
+
+    // --- Dataladdning ---
+    async function loadData() {
+      const [profRes, checkRes, prizeRes] = await Promise.all([
+        sb.from('profiles').select('*').order('display_name'),
+        sb.from('checkins').select('*').order('checkin_date', { ascending: false }),
+        sb.from('monday_prizes').select('*').order('monday_date')
+      ]);
+
+      if (profRes.data) {
+        state.profiles = profRes.data;
+        state.me = state.profiles.find(p => p.id === state.session.user.id) || null;
+      }
+      if (checkRes.data) state.checkins = checkRes.data;
+      if (prizeRes.data) {
+        state.prizes = {};
+        prizeRes.data.forEach(r => { state.prizes[r.monday_date] = r.prize; });
+      }
+      renderAll();
+    }
+
+    // --- Rendering ---
+    function renderAll() {
+      document.getElementById('user-greeting').textContent = state.me
+        ? `Inloggad som ${state.me.display_name}${state.me.is_admin ? ' (Admin)' : ''}`
+        : 'Profil saknas i tabellen profiles';
+
+      renderClockAndButtons();
+      renderTodayPlayers();
+      renderCurrentPrize();
+      renderStats();
+      renderPrizes();
+    }
+
+    function renderClockAndButtons() {
+      if (!state.session) return;
+      const { dateStr, timeStr, secondsOfDay } = getStockholmNow();
+      document.getElementById('live-clock').textContent = timeStr;
+      document.getElementById('today-date-label').textContent = formatSwedishDate(dateStr);
+
+      const pill = document.getElementById('window-pill');
+      const wakeBtn = document.getElementById('wakeup-btn');
+      const sickBtn = document.getElementById('sick-btn');
+      const unsickBtn = document.getElementById('unsick-btn');
+
+      const myToday = state.checkins.find(
+        c => c.user_id === state.session.user.id && c.checkin_date === dateStr
+      );
+
+      sickBtn.classList.add('hidden');
+      unsickBtn.classList.add('hidden');
+
+      const openSec = 5 * 3600;       // 05:00:00
+      const closeSec = 8 * 3600 + 59; // 08:00:59
+
+      if (dateStr < START_DATE) {
+        pill.className = 'status-pill pill-closed';
+        pill.textContent = 'Tävlingen startar 4 januari';
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Startar 4 jan kl. 05:00';
+        return;
+      }
+      if (dateStr > END_DATE) {
+        pill.className = 'status-pill pill-closed';
+        pill.textContent = 'Tävlingen är avslutad';
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Avslutad';
+        return;
+      }
+      if (RED_DAYS[dateStr]) {
+        pill.className = 'status-pill pill-holiday';
+        pill.textContent = `Röd dag: ${RED_DAYS[dateStr]} – sovmorgon!`;
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Ingen incheckning idag';
+        return;
+      }
+      if (getWeekdayISO(dateStr) > 5) {
+        pill.className = 'status-pill pill-holiday';
+        pill.textContent = 'Helg – ingen tävling idag';
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Sovmorgon!';
+        return;
+      }
+
+      if (myToday?.status === 'checked_in') {
+        pill.className = 'status-pill pill-open';
+        pill.textContent = `Incheckad kl. ${formatTimeStockholm(myToday.checked_at)}`;
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Klar för idag!';
+        return;
+      }
+
+      if (myToday?.status === 'sick') {
+        pill.className = 'status-pill pill-sick';
+        pill.textContent = 'Sjukdag registrerad idag';
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Krya på dig!';
+        unsickBtn.classList.remove('hidden');
+        return;
+      }
+
+      // Tävlingsdag, ej registrerad än
+      sickBtn.classList.remove('hidden');
+
+      if (secondsOfDay >= openSec && secondsOfDay <= closeSec) {
+        const left = closeSec - secondsOfDay;
+        const mins = Math.floor(left / 60);
+        const secs = left % 60;
+        pill.className = 'status-pill pill-open';
+        pill.textContent = `Öppen nu! Stänger om ${mins}m ${String(secs).padStart(2, '0')}s`;
+        wakeBtn.disabled = false;
+        wakeBtn.textContent = 'Jag är vaken!';
+      } else if (secondsOfDay < openSec) {
+        pill.className = 'status-pill pill-closed';
+        pill.textContent = 'Öppnar kl. 05:00:00';
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'Knappen öppnar 05:00';
+      } else {
+        pill.className = 'status-pill pill-closed';
+        pill.textContent = 'Stängde kl. 08:00:59';
+        wakeBtn.disabled = true;
+        wakeBtn.textContent = 'För sent idag';
+      }
+    }
+
+    function renderCurrentPrize() {
+      const { dateStr } = getStockholmNow();
+      const mon = getTargetMonday(dateStr);
+      const isFutureMon = mon > dateStr;
+      const label = document.getElementById('current-prize-label');
+      const text = document.getElementById('current-prize-text');
+
+      label.textContent = isFutureMon
+        ? `Kommande måndagsvinst (${formatShortDate(mon)})`
+        : `Veckans måndagsvinst (${formatShortDate(mon)})`;
+
+      const p = state.prizes[mon];
+      text.textContent = p && p.trim() ? p : 'Ingen vinst inlagd för denna måndag än';
+    }
+
+    function renderTodayPlayers() {
+      const { dateStr, secondsOfDay } = getStockholmNow();
+      const container = document.getElementById('today-players');
+      const compDay = isCompetitionDay(dateStr);
+      const pastDeadline = secondsOfDay > (8 * 3600 + 59);
+
+      container.innerHTML = state.profiles.map(p => {
+        const entry = state.checkins.find(c => c.user_id === p.id && c.checkin_date === dateStr);
+        let badgeHtml = '<span class="muted">Väntar...</span>';
+        if (!compDay) {
+          badgeHtml = '<span class="muted">Ledig dag</span>';
+        } else if (entry?.status === 'checked_in') {
+          badgeHtml = `<span style="color:#4ade80;font-weight:600;">Vaken ${formatTimeStockholm(entry.checked_at)}</span>`;
+        } else if (entry?.status === 'sick') {
+          badgeHtml = `<span style="color:#fcd34d;font-weight:600;">Sjukdag</span>`;
+        } else if (pastDeadline) {
+          badgeHtml = `<span style="color:#f87171;font-weight:600;">Missade</span>`;
+        }
+        return `
+          <div class="today-row">
+            <strong>${escapeHtml(p.display_name)}</strong>
+            <div>${badgeHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function calcPlayerStats(userId) {
+      const { dateStr, secondsOfDay } = getStockholmNow();
+      const pastDeadline = secondsOfDay > (8 * 3600 + 59);
+      const userMap = {};
+      const wakeMinutes = [];
+      let wins = 0;
+      let sickCount = 0;
+
+      state.checkins.filter(c => c.user_id === userId).forEach(c => {
+        userMap[c.checkin_date] = c;
+        if (c.status === 'checked_in') {
+          wins++;
+          wakeMinutes.push(getMinutesStockholm(c.checked_at));
+        } else if (c.status === 'sick') {
+          sickCount++;
+        }
+      });
+
+      // Beräkna nuvarande streak (sjukdagar pausar utan att nollställa)
+      let streak = 0;
+      let cur = dateStr > END_DATE ? END_DATE : dateStr;
+      while (cur >= START_DATE) {
+        if (isCompetitionDay(cur)) {
+          const entry = userMap[cur];
+          if (entry?.status === 'checked_in') {
+            streak++;
+          } else if (entry?.status === 'sick') {
+            // Sjukdag bryter inte streaken
+          } else if (cur === dateStr && !pastDeadline) {
+            // Dagens fönster har inte stängt än
+          } else {
+            break;
+          }
+        }
+        cur = addDays(cur, -1);
+      }
+
+      let avgStr = '–';
+      if (wakeMinutes.length > 0) {
+        const avg = Math.round(wakeMinutes.reduce((a, b) => a + b, 0) / wakeMinutes.length);
+        const h = Math.floor(avg / 60);
+        const m = avg % 60;
+        avgStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      return { wins, sickCount, streak, avgStr };
+    }
+
+    function renderStats() {
+      const board = document.getElementById('scoreboard');
+      board.innerHTML = state.profiles.map(p => {
+        const s = calcPlayerStats(p.id);
+        return `
+          <div class="player-card">
+            <div class="player-name">${escapeHtml(p.display_name)}</div>
+            <div class="big-score">${s.wins} <span class="muted" style="font-size:0.9rem;font-weight:500;">p</span></div>
+            <div class="stat-row"><span>Streak</span><strong>${s.streak} d</strong></div>
+            <div class="stat-row"><span>Snittid</span><strong>${s.avgStr}</strong></div>
+            <div class="stat-row"><span>Sjukdagar</span><strong>${s.sickCount}</strong></div>
+          </div>`;
+      }).join('');
+
+      // Kalender veckovis
+      const { dateStr, secondsOfDay } = getStockholmNow();
+      const pastDeadline = secondsOfDay > (8 * 3600 + 59);
+      const checkinIndex = {};
+      state.checkins.forEach(c => { checkinIndex[`${c.user_id}_${c.checkin_date}`] = c; });
+
+      const mondays = getAllMondays();
+      const calEl = document.getElementById('calendar-list');
+      const dayNames = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre'];
+
+      calEl.innerHTML = mondays.map((mon, idx) => {
+        const prize = state.prizes[mon];
+        const cells = dayNames.map((dn, offset) => {
+          const d = addDays(mon, offset);
+          if (d > END_DATE) return `<div class="day-cell" style="opacity:0.25;"><div class="day-label">${dn}</div></div>`;
+
+          const redName = RED_DAYS[d];
+          let body = '';
+          if (redName) {
+            body = `<span class="badge b-hol" title="${escapeHtml(redName)}">Röd</span>`;
+          } else {
+            body = state.profiles.map(p => {
+              const initials = escapeHtml(p.display_name.slice(0, 2));
+              const c = checkinIndex[`${p.id}_${d}`];
+              if (c?.status === 'checked_in') {
+                return `<span class="badge b-ok">${initials} ${formatTimeStockholm(c.checked_at)}</span>`;
+              }
+              if (c?.status === 'sick') {
+                return `<span class="badge b-sick">${initials} Sjuk</span>`;
+              }
+              if (d < dateStr || (d === dateStr && pastDeadline)) {
+                return `<span class="badge b-miss">${initials} ✕</span>`;
+              }
+              return `<span class="badge b-fut">${initials} ·</span>`;
+            }).join('');
+          }
+          return `
+            <div class="day-cell">
+              <div class="day-label">${dn} ${formatShortDate(d)}</div>
+              ${body}
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="week-block">
+            <div class="week-header">
+              <strong>Vecka ${idx + 1} (${formatShortDate(mon)})</strong>
+              <span>${prize ? '🏆 ' + escapeHtml(prize) : ''}</span>
+            </div>
+            <div class="days-grid">${cells}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderPrizes() {
+      const isAdmin = Boolean(state.me?.is_admin);
+      document.getElementById('prizes-subtitle').textContent = isAdmin
+        ? 'Du är admin – skriv in och spara vinsten för varje måndag direkt här.'
+        : 'Här ser ni vinsten för varje måndag under våren.';
+
+      const listEl = document.getElementById('prizes-list');
+      const mondays = getAllMondays();
+
+      listEl.innerHTML = mondays.map((mon, idx) => {
+        const isRed = Boolean(RED_DAYS[mon]);
+        const currentVal = state.prizes[mon] || '';
+        const header = `<strong>Måndag ${formatShortDate(mon)}</strong> <span class="muted">(Vecka ${idx + 1}${isRed ? ' · ' + RED_DAYS[mon] : ''})</span>`;
+
+        if (isAdmin) {
+          return `
+            <div class="prize-item">
+              <div>${header}</div>
+              <div class="prize-edit-row">
+                <input type="text" id="prize-in-${mon}" value="${escapeHtml(currentVal)}" placeholder="T.ex. Bjuda på kaffe / lunch..." />
+                <button class="btn-small" onclick="savePrize('${mon}', this)">Spara</button>
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="prize-item">
+            <div>${header}</div>
+            <div style="margin-top:4px;">${currentVal ? '🏆 ' + escapeHtml(currentVal) : '<span class="muted">Ej bestämd än</span>'}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // --- Actions ---
+    function showActionMsg(text, isOk) {
+      const el = document.getElementById('action-msg');
+      el.textContent = text;
+      el.className = `msg ${isOk ? 'msg-ok' : 'msg-err'}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    document.getElementById('wakeup-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('wakeup-btn');
+      btn.disabled = true;
+      const { data, error } = await sb.rpc('register_wakeup');
+      if (error) {
+        showActionMsg('Något gick fel: ' + error.message, false);
+      } else if (!data.ok) {
+        showActionMsg(data.error, false);
+      } else {
+        showActionMsg(`Snyggt! Incheckad kl. ${data.time}.`, true);
+      }
+      await loadData();
+    });
+
+    document.getElementById('sick-btn').addEventListener('click', async () => {
+      if (!confirm('Markera dig som sjuk idag?')) return;
+      const { data, error } = await sb.rpc('mark_sick');
+      if (error) showActionMsg('Fel: ' + error.message, false);
+      else if (!data.ok) showActionMsg(data.error, false);
+      else showActionMsg('Sjukdag registrerad. Krya!', true);
+      await loadData();
+    });
+
+    document.getElementById('unsick-btn').addEventListener('click', async () => {
+      const { data, error } = await sb.rpc('unmark_sick');
+      if (error) showActionMsg('Fel: ' + error.message, false);
+      else if (!data.ok) showActionMsg(data.error, false);
+      else showActionMsg('Sjukdag borttagen.', true);
+      await loadData();
+    });
+
+    window.savePrize = async function(mondayDate, btn) {
+      const input = document.getElementById(`prize-in-${mondayDate}`);
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '...';
+      const { error } = await sb.from('monday_prizes').upsert({
+        monday_date: mondayDate,
+        prize: input.value.trim(),
+        updated_at: new Date().toISOString()
+      });
+      btn.disabled = false;
+      if (error) {
+        alert('Kunde inte spara: ' + error.message);
+        btn.textContent = oldText;
+      } else {
+        state.prizes[mondayDate] = input.value.trim();
+        btn.textContent = 'Sparat!';
+        renderCurrentPrize();
+        renderStats();
+        setTimeout(() => { btn.textContent = oldText; }, 1200);
+      }
+    };
+
+    // --- Auth & Navigation ---
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('login-msg');
+      msg.classList.add('hidden');
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        msg.textContent = 'Fel e-post eller lösenord.';
+        msg.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await sb.auth.signOut();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        ['today', 'stats', 'prizes'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== state.activeTab);
+        });
+      });
+    });
+
+    sb.auth.onAuthStateChange(async (_event, session) => {
+      state.session = session;
+      const loggedIn = Boolean(session);
+      document.getElementById('login-view').classList.toggle('hidden', loggedIn);
+      document.getElementById('app-view').classList.toggle('hidden', !loggedIn);
+      document.getElementById('bottom-nav').classList.toggle('hidden', !loggedIn);
+      if (loggedIn) await loadData();
+    });
+
+    // Uppdatera klocka och knapp varje sekund
+    setInterval(renderClockAndButtons, 1000);
+  </script>
+</body>
+</html>
